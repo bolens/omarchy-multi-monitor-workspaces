@@ -9,9 +9,8 @@ const ci = read(".github/workflows/ci.yml")
 const release = read(".github/workflows/release.yml")
 const dependabot = read(".github/dependabot.yml")
 const packageMetadata = JSON.parse(read("package.json"))
-const compatibility = fs.existsSync(".github/workflows/compatibility.yml")
-  ? read(".github/workflows/compatibility.yml")
-  : ""
+const compatibility = read(".woodpecker/compatibility.yml")
+const compatibilityScript = read("scripts/woodpecker-compatibility.sh")
 const labeler = read(".github/labeler.yml")
 const labelsWorkflow = read(".github/workflows/labels.yml")
 const issueForms = fs.readdirSync(".github/ISSUE_TEMPLATE")
@@ -50,8 +49,16 @@ assert.match(ci, /cp -a \/source\/\. \/workspace/)
 assert.match(ci, /PRIVATE KEY\|gh\[pousr\]_/)
 assert.match(ci, /__pycache__\|node_modules\|\\\.pytest_cache/)
 
-assert.match(compatibility, /schedule:/)
-assert.match(labelsWorkflow, /pull_request_target:/)
+assert.match(compatibility, /event: cron\n    cron: compatibility/)
+assert.match(compatibility, /event: manual/)
+// GitHub blocks pull_request_target on public repositories by default.
+assert.doesNotMatch(labelsWorkflow, /^\s*pull_request_target:/m)
+assert.match(labelsWorkflow, /^  pull_request:/m)
+assert.match(labelsWorkflow, /head\.repo\.full_name == github\.repository/)
+assert.doesNotMatch(read(".github/workflows/auto-assign.yml"), /^\s*pull_request_target:/m)
+// Pull requests and main are validated natively; the hosted gate is release-only.
+assert.match(ci, /^on:\n  workflow_call:\n/m)
+assert.doesNotMatch(ci, /^  (?:push|pull_request|workflow_dispatch):/m)
 assert.match(labelsWorkflow, /permissions:\s*\{\}/)
 assert.match(labelsWorkflow, /pull-requests:\s*write/)
 assert.doesNotMatch(labelsWorkflow, /issues:\s*write/)
@@ -66,22 +73,23 @@ for (const form of issueForms) assert.match(form, /^labels: .*needs-triage/m)
 const nativeToolchain = read(".woodpecker/plugin.yml").match(/ghcr\.io\/bolens\/omarchy-plugin-ci@sha256:[0-9a-f]{64}/g) || []
 assert.equal(nativeToolchain.length, 2, "preparation and offline validation require pinned images")
 assert.equal(new Set(nativeToolchain).size, 1, "native steps must use the same admitted image")
-for (const consumer of [ci, compatibility, read(".woodpecker/site.yml")]) {
+for (const consumer of [ci, read(".woodpecker/site.yml")]) {
   const images = consumer.match(/ghcr\.io\/bolens\/omarchy-plugin-ci@sha256:[0-9a-f]{64}/g) || []
   assert.deepEqual(images, [nativeToolchain[0]], "every consumer must share the native immutable image")
 }
 assert.doesNotMatch(ci, /\bpacman\s+-Syu\b/)
-assert.doesNotMatch(compatibility, /\bpacman\s+-Syu\b/)
-assert.match(compatibility, /13f18b2cb7286fb54f87daf571a031aa6af3d8f0/)
-assert.match(compatibility, /omarchy-ref:\s*quattro/)
-assert.match(compatibility, /workflow_dispatch:/)
-assert.match(compatibility, /\$GITHUB_WORKSPACE:\/source:ro/)
-assert.match(compatibility, /--tmpfs \/workspace:/)
-assert.match(compatibility, /cp -a \/source\/\. \/workspace/)
+assert.deepEqual(compatibility.match(/ghcr\.io\/bolens\/omarchy-plugin-ci@sha256:[0-9a-f]{64}/g), [nativeToolchain[0], nativeToolchain[0]])
+assert.match(compatibility, /woodpecker-compatibility\.sh 13f18b2cb7286fb54f87daf571a031aa6af3d8f0/)
+assert.match(compatibility, /name: quattro-canary\n(?:    .+\n)*?    failure: ignore/)
+assert.doesNotMatch(compatibility.split("quattro-canary")[0], /failure: ignore/, "the supported release must fail the pipeline")
+assert.match(compatibilityScript, /MMW_QML_TESTS=never/)
+assert.match(compatibilityScript, /OMARCHY_SKIP_VALIDATE=1/)
+assert.match(compatibilityScript, /with-qml-imports\.sh "\$omarchy\/shell" npm test/)
 assert.match(runner, /git archive HEAD \| tar -x -C "\$validation_dir"/)
 assert.match(runner, /omarchy plugin validate "\$validation_dir"/)
 assert.match(preCommit, /archive "\$\(git -C "\$root" write-tree\)"/)
-assert.match(preCommit, /MMW_QML_TESTS=never/)
+assert.match(preCommit, /npm run test:portable/)
+assert.doesNotMatch(preCommit, /^npm test\b/m, "commits must not run Qt or desktop checks")
 assert.ok(fs.statSync(".githooks/pre-commit").mode & 0o100)
 
 assert.match(release, /actions\/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8/)
@@ -124,7 +132,7 @@ const hookSandbox = fs.mkdtempSync(path.join(os.tmpdir(), "mmw-push-hook-"))
 try {
   const stubs = {
     git: 'printf "%s\\n" "$HOOK_TEST_ROOT"',
-    npm: 'if [ "$1" = test ]; then printf "%s\\n" "${MMW_QML_TESTS-}"; fi',
+    npm: 'printf "%s\\n" "$*"',
     python3: ':',
     actionlint: ':',
     zizmor: ':',
@@ -132,12 +140,15 @@ try {
   for (const [name, body] of Object.entries(stubs))
     fs.writeFileSync(path.join(hookSandbox, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
   const env = { ...process.env, PATH: `${hookSandbox}:${process.env.PATH}`, HOOK_TEST_ROOT: process.cwd() }
-  delete env.MMW_QML_TESTS
+  delete env.PLUGIN_PREPUSH_HEADLESS
   const runHook = overrides => execFileSync("bash", [".githooks/pre-push"], {
     env: { ...env, ...overrides }, encoding: "utf8",
-  }).trim()
-  assert.equal(runHook({}), "never", "ordinary pushes must not auto-detect a live compositor")
-  assert.equal(runHook({ MMW_QML_TESTS: "always" }), "always", "explicit owned graphical checks remain available")
+  }).trim().split("\n")
+  assert.deepEqual(runHook({}), ["run test:portable", "run build:site"], "ordinary pushes must not touch the live desktop")
+  assert.deepEqual(runHook({ PLUGIN_PREPUSH_HEADLESS: "1" }), ["run test:portable", "run test:headless", "run build:site"],
+    "the full gate is available before push, in its isolated headless container")
+  assert.deepEqual(runHook({ MMW_QML_TESTS: "always" }), ["run test:portable", "run build:site"],
+    "a stray desktop-test selection never turns a push into a session run")
 } finally {
   fs.rmSync(hookSandbox, { recursive: true, force: true })
 }

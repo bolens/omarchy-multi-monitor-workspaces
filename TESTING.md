@@ -2,12 +2,27 @@
 
 [Documentation](DOCUMENTATION.md)
 
-Run `npm test`. On a live Wayland session, the command launches short-lived,
-path-specific QML harnesses. It then verifies that the persistent Quickshell
-inventory did not change. Set `MMW_QML_TESTS=never` for static checks or
-`MMW_QML_TESTS=always` to require runtime coverage.
+Run `npm test` for the complete gate: model, contract and randomized checks,
+strict QML lint, plugin archive validation and every canonical QML runtime
+harness. In an ordinary checkout it runs `scripts/test-headless`, which executes
+the Woodpecker `plugin` pipeline in its pinned container with rootless Podman (or
+Docker): an owned headless labwc compositor and private PipeWire registry, no
+network during validation, and no host display, audio, D-Bus or runtime socket.
+Nothing is drawn on, or attached to, your desktop.
 
-Runtime harnesses are killed by their exact temporary config path; they never use global Quickshell termination.
+- `npm run test:portable` runs the Node, Python and contract checks only.
+- `npm run test:headless -- all` adds the `repository` and `site` pipelines;
+  `devenv` and `compatibility` are also selectable.
+- `MMW_QML_TESTS=always` additionally runs the session harnesses on the current
+  Wayland display. They are visible there; leave it unset otherwise. The default
+  is `never`. Session runs need prepared imports, so run them as
+  `MMW_QML_TESTS=always bash scripts/with-qml-imports.sh "$OMARCHY_PATH/shell" npm test`;
+  without them `npm test` refuses rather than silently running headless.
+
+Session checks never start automatically. Session harnesses are killed by their
+exact temporary config path; they never use global Quickshell termination, and
+the persistent Quickshell inventory must not change. If rootless Podman reports
+an invalid pause-process state, run `podman system migrate` once.
 
 After deploying, run `npm run verify:live` for panel, topology, allocation-snapshot, bank, and IPC health checks. Run `npm run verify:stress` for a reversible live test of glyph persistence, 100 alternating monitor-panel cycles, exact settings restoration, and persistent Quickshell process identity. The stress verifier always closes the panel and attempts restoration through an exit trap.
 
@@ -21,8 +36,9 @@ The service harness also covers rapid cross-monitor panel ownership, detached-wi
 
 Replacement tests use distinct old and new widget objects, require the displaced panel to close, and verify that stale teardown cannot remove the successor. Error-lifetime tests require successful IPC to preserve an unresolved persistence failure and unhealthy status until a real commit succeeds.
 
-CI validates against Omarchy v4.0.1. A weekly compatibility workflow also runs
-against the current `quattro` branch. CI runs ShellCheck, Actionlint, link
+CI validates against Omarchy v4.0.1. The weekly Woodpecker `compatibility`
+pipeline repeats the portable checks against v4.0.1 and the current `quattro`
+branch. A canary failure reports upstream drift without failing the pipeline. CI runs ShellCheck, Actionlint, link
 checks, HTML and XML validation, and requires a Lighthouse accessibility score
 of 1.00.
 
@@ -48,7 +64,7 @@ script fails if restoration or Quickshell process identity changes.
 
 ## Portable development gate
 
-Run `bash tests/run_all.sh --portable` for deterministic Node and container-adapter tests without a desktop installation. This explicit mode reports the omitted Qt, plugin archive, and QML runtime checks. The default `npm test` gate retains those checks. Live topology, IPC, and stress verification remain explicit host operations.
+Run `bash tests/run_all.sh --portable` (`npm run test:portable`) for deterministic Node and container-adapter tests without Qt or a desktop installation. The git hooks use this mode. Without prepared imports, the full `npm test` hands off to `scripts/test-headless` before running any host check. Live topology, IPC, and stress verification remain explicit host operations.
 
 ## Woodpecker plugin validation
 
@@ -64,23 +80,26 @@ during that validation. The required `--offline` phase runs as container user
 10042 with networking disabled. The image supplies the Qt toolchain and plugin
 test tools. Neither phase receives publishing secrets.
 
-The required plugin check is `ci/woodpecker/pr/plugin`. Ordinary GitHub PR
-and main runs skip the duplicate plugin jobs. Reusable callers retain hosted
-plugin validation by default; signed release validation explicitly enables
-`release_validation: true` before publication. Use Woodpecker for manual plugin
-validation. Repository links, HTML/XML, workflow security,
-compatibility canaries, macOS, development-image builds, Pages and signed release
-publication retain their GitHub workflows. Native success does not replace those
-checks or prove live desktop behavior. No release is created by validation CI.
+The required plugin check is `ci/woodpecker/pr/plugin`. Pull requests and
+`main` are validated only by Woodpecker. The hosted `ci.yml` is a reusable
+release gate: signed releases call it with `release_validation: true` before
+publication. Pages, signed release publication, Spec Kit update proposals,
+labels and maintainer assignment keep their GitHub workflows, because they need
+GitHub tokens. Native success does not prove live desktop behavior. No release
+is created by validation CI.
 
-Editor image changes select a real hosted Docker build and post-create smoke
-under a non-root user with a read-only image and no host Docker socket. Review
-native workflow image pins monthly and after security releases; Dependabot's
-Dockerfile coverage does not discover `.woodpecker/` image references.
+The `devenv` pipeline runs `devenv test` in the pinned Nix image on every pull
+request and push to `main`, returning early when no environment input changed
+so the required status always reports. macOS devenv and the Docker development
+and editor images need macOS or a Docker daemon, which the unprivileged native
+agents lack; the non-required `Development environment (hosted platforms)`
+workflow keeps those. Review native workflow image pins monthly and after
+security releases; Dependabot's Dockerfile coverage does not discover
+`.woodpecker/` image references.
 
-The pre-push hook defaults graphical runtime checks to `never`. Set
-`MMW_QML_TESTS=always` for an explicitly owned graphical check; `npm test`
-retains its documented auto-detection behavior.
+The pre-push hook runs the portable suite and never starts session harnesses.
+Set `PLUGIN_PREPUSH_HEADLESS=1` to also run the full headless gate before each
+push.
 
 ## Woodpecker site accessibility
 
@@ -91,17 +110,10 @@ awaits its own loopback HTTP listener and Chrome DevTools readiness, uses epheme
 ports, and closes only its owned browser, profile, and server. It receives no
 secrets or extra host capabilities.
 
-Require `ci/woodpecker/pr/site` alongside the native plugin and existing hosted
-checks. Ordinary PR and main runs use the pinned native browser audit; GitHub
-continues the site build, structure, HTML/XML, link, and workflow-security checks.
-Reusable callers retain hosted browser validation through `release_validation`
-with its default `true`; signed releases explicitly enable it. Manual GitHub
-workflow dispatch also retains the hosted audit, and Woodpecker supports a manual
-site run. Forks still require native approval and receive no publishing secrets.
-
-Publishing and platform checks retain their current workflows. Review the manual
-browser-image digest pin alongside the other native image pins; Dependabot does
-not update Woodpecker YAML.
+Require `ci/woodpecker/pr/site` alongside the other native checks. The hosted
+release gate retains its own browser audit. Forks still require native approval
+and receive no publishing secrets. Review the browser-image digest pin alongside
+the other native image pins; Dependabot does not update Woodpecker YAML.
 
 ## Strict QML import preparation
 
@@ -185,12 +197,12 @@ Privacy-specific issue-form, release metadata and docs checks remain mandatory
 where applicable. Run `bash scripts/woodpecker-repository.sh` in the documented
 Linux tooling container to reproduce the public-tool bootstrap and checks.
 
-The duplicate GitHub Source lint workflow is disabled after accepted native PR
-and genuine-main proof. Protected `main` requires `ci/woodpecker/pr/repository`
-in its place. The hosted `Repository` and `Development environment` checks remain
-required alongside the native plugin and site checks. Preserve
-`ci.yml`'s reusable release-validation interface and all release, platform and
-Pages deployment boundaries. No future pipeline or merge is accepted by this text.
+The GitHub Source lint, Changelog, Spec Kit validation and compatibility
+workflows are retired in favor of these pipelines. Protected `main` requires
+`ci/woodpecker/pr/plugin`, `ci/woodpecker/pr/site`,
+`ci/woodpecker/pr/repository` and `ci/woodpecker/pr/devenv`. Preserve `ci.yml`'s
+reusable release-validation interface and all release and Pages deployment
+boundaries.
 
 ### Native workflow groups and local commands
 
@@ -198,7 +210,12 @@ Pages deployment boundaries. No future pipeline or merge is accepted by this tex
 |---|---|---|---|
 | `plugin.yml` | Portable plugin, strict Qt/QML and owned runtime/IPC | `scripts/woodpecker-plugin.sh --prepare` then `--offline` in its qualified container | `ci/woodpecker/pr/plugin` |
 | `site.yml` | Site build/test and real accessibility browser audit | `npm run build:site`, `npm run test:site`, `node scripts/audit-site.mjs` in its qualified browser container | `ci/woodpecker/pr/site` |
-| `repository.yml` | Source/workflow policy and document integrity | `scripts/woodpecker-repository.sh --policy` and `--documents`; default `--all` runs both | `ci/woodpecker/pr/repository` |
+| `repository.yml` | Source/workflow policy, Spec Kit and document integrity | `scripts/woodpecker-repository.sh --policy` and `--documents`; default `--all` runs both | `ci/woodpecker/pr/repository` |
+| `devenv.yml` | Native devenv shell | `scripts/woodpecker-devenv.sh` in the pinned Nix image | `ci/woodpecker/pr/devenv` |
+| `compatibility.yml` | Omarchy v4.0.1 and `quattro` canary (cron `compatibility`, manual) | `scripts/woodpecker-compatibility.sh <ref>` | none (scheduled) |
+
+`scripts/test-headless [plugin|repository|site|devenv|compatibility|all]` runs
+these steps locally with the same images, users and network boundaries.
 
 Workflow filenames own status identity; descriptive kebab-case step names group
 checks within each workflow. The new repository group publishes no artifacts or

@@ -91,7 +91,7 @@ export OMABAR_QML_TESTS=never OMABAR_LIVE_TESTS=never MMW_QML_TESTS=never
 export P2P_RUNTIME_TESTS=never PRIVACY_RUNTIME_TESTS=never
 
 
-shellcheck scripts/*.sh scripts/deploy-shell-runtime scripts/verify-live scripts/verify-stress scripts/lint-qml tests/run_all.sh tests/run_qml_runtime.sh
+shellcheck scripts/*.sh scripts/test-headless scripts/deploy-shell-runtime scripts/verify-live scripts/verify-stress scripts/lint-qml tests/run_all.sh tests/run_qml_runtime.sh
 
 mkdir "$RUNNER_TEMP/plugin"
 git archive HEAD | tar -x -C "$RUNNER_TEMP/plugin"

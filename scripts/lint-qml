@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 plugin_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
-omarchy_path=${OMARCHY_PATH:-/home/panda/.local/share/omarchy-overlay}
-shell_root=${OMARCHY_SHELL_ROOT:-$omarchy_path/shell}
+shell_root=${OMARCHY_SHELL_ROOT:-${OMARCHY_PATH:+$OMARCHY_PATH/shell}}
+[[ -n $shell_root ]] || { printf 'Set OMARCHY_SHELL_ROOT (or OMARCHY_PATH) to the Omarchy shell imports.\n' >&2; exit 2; }
 qmllint_bin=${QMLLINT:-/usr/lib/qt6/bin/qmllint}
 [[ -x "$qmllint_bin" ]] || { printf 'Qt 6 qmllint not found: %s\n' "$qmllint_bin" >&2; exit 1; }
 # The runtime runner places harnesses beside the production components.

@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 plugin_dir=$(cd -- "$(dirname -- "$0")/.." && pwd)
-runtime_dir=$(mktemp -d)
 quickshell_bin=${QUICKSHELL_BIN:-$(command -v quickshell || command -v qs)}
-shell_root=${OMARCHY_SHELL_ROOT:-/home/panda/.local/share/omarchy-overlay/shell}
+shell_root=${OMARCHY_SHELL_ROOT:-${OMARCHY_PATH:+$OMARCHY_PATH/shell}}
+[[ -n $shell_root && -d "$shell_root/Ui" && -d "$shell_root/Commons" ]] || {
+  printf 'QML runtime dependencies are unavailable.\n' >&2; exit 2;
+}
+runtime_dir=$(mktemp -d)
 active_harness=""
 cleanup() { if [[ -n $active_harness ]]; then "$quickshell_bin" kill --path "$active_harness" --any-display >/dev/null 2>&1 || true; fi; rm -rf -- "$runtime_dir"; }
 trap cleanup EXIT INT TERM
