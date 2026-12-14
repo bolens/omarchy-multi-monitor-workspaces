@@ -7,6 +7,8 @@
   },
   "scripts": {
     "test": "bash tests/run_all.sh",
+    "test:portable": "bash tests/run_all.sh --portable",
+    "test:headless": "bash scripts/test-headless",
     "hooks:install": "bash scripts/install-git-hooks",
     "build:site": "bash scripts/build-site.sh",
     "test:site": "node tests/site.test.js",
@@ -14,6 +16,6 @@
     "verify:stress": "bash scripts/verify-stress"
   },
   "devDependencies": {
-    "lighthouse": "13.7.0"
+    "lighthouse": "13.8.0"
   }
 }

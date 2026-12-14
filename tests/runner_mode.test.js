@@ -21,4 +21,14 @@ try {
 } finally {
   fs.rmSync(temporary, { recursive: true, force: true })
 }
+// An explicit session request without prepared imports must not be silently
+// replaced by the headless container (which never sees the host display).
+{
+  const env = { ...process.env, MMW_QML_TESTS: "always", CONTAINER_ENGINE: "/unavailable/engine" }
+  delete env.OMARCHY_SHELL_ROOT
+  const refused = spawnSync("bash", [runner], { encoding: "utf8", env })
+  assert.equal(refused.status, 2, refused.stdout + refused.stderr)
+  assert.match(refused.stderr, /MMW_QML_TESTS=always needs prepared imports/)
+  assert.doesNotMatch(refused.stdout, /running the full gate headless/)
+}
 console.log("portable runner mode passed")

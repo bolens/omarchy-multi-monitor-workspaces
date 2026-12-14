@@ -11,7 +11,7 @@ repo-check
 devenv test
 ```
 
-The shell supplies Python, Node.js 24, Ruby, Bash, Git, jq, ShellCheck, and GNU utilities. `repo-check` runs the explicit portable mode: all Node model/contract tests and container-adapter tests. The ordinary `npm test` default still requires Qt, Omarchy plugin validation, and the host checks described in [TESTING.md](../TESTING.md). Portable mode reports those omissions and never launches live IPC or stress checks.
+The shell supplies Python, Node.js 24, Ruby, Bash, Git, jq, ShellCheck, and GNU utilities. `repo-check` runs the explicit portable mode: all Node model/contract tests and container-adapter tests. The ordinary `npm test` runs the full gate through `scripts/test-headless`, which needs rootless Podman or Docker on the host; see [TESTING.md](../TESTING.md). Portable mode reports those omissions and never launches live IPC or stress checks.
 
 Commit `devenv.lock` with deliberate input updates. Local state and `devenv.local.nix` / `devenv.local.yaml` overrides are ignored. Existing Nix cache settings are used without changing daemon trust.
 

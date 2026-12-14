@@ -1,10 +1,8 @@
-name: CI
+name: Release validation
 
+# Pull requests and main are validated by Woodpecker (.woodpecker/*.yml).
+# This hosted gate only runs for signed releases through release.yml.
 on:
-  push:
-    branches: [main]
-  pull_request:
-  workflow_dispatch:
   workflow_call:
     inputs:
       release_validation:
@@ -87,7 +85,7 @@ jobs:
       - name: Install archive validation tools
         run: sudo apt-get update && sudo apt-get install --yes jq shellcheck
       - name: Check shell scripts
-        run: shellcheck scripts/*.sh scripts/deploy-shell-runtime scripts/verify-live scripts/verify-stress tests/run_all.sh tests/run_qml_runtime.sh
+        run: shellcheck scripts/*.sh scripts/test-headless scripts/deploy-shell-runtime scripts/verify-live scripts/verify-stress tests/run_all.sh tests/run_qml_runtime.sh
       - name: Validate distributable plugin
         run: |
           mkdir "$RUNNER_TEMP/plugin"

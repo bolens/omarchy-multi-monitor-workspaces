@@ -4,7 +4,7 @@
 
 ## Testing
 
-- [ ] `MMW_QML_TESTS=never npm test`
+- [ ] `npm test` (headless CI gate)
 - [ ] Live or stress validation when runtime behavior changed
 - [ ] Visual evidence for layout changes
 

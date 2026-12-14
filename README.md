@@ -91,7 +91,7 @@ qs ipc call multi-monitor-workspaces resetSettings
 
 ## Development and tests
 
-Run `npm test`, or `MMW_QML_TESTS=always npm test` to require live QML coverage. The suite covers pure model boundaries, malformed settings, deterministic mappings, migration idempotence, manifest/runtime contracts, QML behavior, registration generations, stale teardown, targeted settings, persistence, IPC, linting, validation, and persistent Quickshell inventory preservation. Deployed builds also provide `npm run verify:live` and the reversible `npm run verify:stress` live-runtime checks.
+Run `npm test` for the complete gate. It runs in a pinned container with its own headless compositor, so nothing appears on your desktop; use `npm run test:portable` for the quick checks without Qt, and `MMW_QML_TESTS=always bash scripts/with-qml-imports.sh "$OMARCHY_PATH/shell" npm test` only to also run the session harnesses on the current display. The suite covers pure model boundaries, malformed settings, deterministic mappings, migration idempotence, manifest/runtime contracts, QML behavior, registration generations, stale teardown, targeted settings, persistence, IPC, linting, validation, and persistent Quickshell inventory preservation. Deployed builds also provide `npm run verify:live` and the reversible `npm run verify:stress` live-runtime checks.
 
 Run `scripts/capture-screenshots --verify` to exercise number, hybrid, glyph,
 and settings layouts without retaining files. Pass an empty directory below

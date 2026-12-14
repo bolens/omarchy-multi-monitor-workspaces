@@ -9,7 +9,15 @@ project follows [Semantic Versioning](https://semver.org/).
 
 - Follow Omarchy’s native workspace banks with an opt-in setting while retaining custom bank sizes by default.
 
+- Run the complete CI gate locally with `npm test` in an isolated headless container; tests never draw on or attach to the desktop.
+
+### Changed
+
+- Validate pull requests and `main` entirely in Woodpecker, including the development environment, Spec Kit and weekly Omarchy compatibility checks.
+
 ### Fixed
+
+- Restore maintainer assignment and pull request labels, which GitHub stopped starting for public repositories.
 
 - Keep Pages deployments tied to the current workflow attempt and wait for uploaded artifact metadata.
 

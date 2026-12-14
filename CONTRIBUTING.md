@@ -12,12 +12,14 @@ persistence, security, or compatibility changes.
 ```sh
 git clone https://github.com/bolens/omarchy-multi-monitor-workspaces.git
 cd omarchy-multi-monitor-workspaces
-MMW_QML_TESTS=never npm test
+npm test
 npm run hooks:install
 ```
 
-The pre-commit hook validates the staged release payload and runs the
-deterministic suite. Graphical and live IPC checks remain explicit.
+`npm test` runs the full CI gate in an isolated headless container (rootless
+Podman or Docker). The pre-commit hook validates the staged release payload and
+runs the portable suite; set `PLUGIN_PREPUSH_HEADLESS=1` to run the full gate
+before each push. Session, live IPC and stress checks remain explicit.
 
 Pull requests should explain the problem, chosen behavior, user-visible impact,
 and exact validation performed. Update `CHANGELOG.md` and documentation for
