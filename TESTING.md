@@ -225,7 +225,7 @@ CI. `all` runs every pipeline that reports on pull requests.
 
 The shared CI files (`test-headless`, the step reader, the compatibility and
 devenv scripts, and QML import preparation) are vendored from
-[bolens/.github `omarchy-plugin/`](https://github.com/bolens/.github/blob/65a002e76991d70133cfa26b27139b1f19c81113/docs/omarchy-plugin-ci.md).
+[bolens/.github `omarchy-plugin/`](https://github.com/bolens/.github/blob/9b7ed7d4126b23aaefecbd76e1bc725bb53e6e83/docs/omarchy-plugin-ci.md).
 The repository pipeline fails if a copy differs from the pinned tooling
 revision; change them there, never here. Tagged `.woodpecker` image pins are
 refreshed weekly by the `Woodpecker images` workflow; the qualified
