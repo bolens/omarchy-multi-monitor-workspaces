@@ -16,6 +16,6 @@
     "verify:stress": "bash scripts/verify-stress"
   },
   "devDependencies": {
-    "lighthouse": "13.8.0"
+    "lighthouse": "13.9.1"
   }
 }
